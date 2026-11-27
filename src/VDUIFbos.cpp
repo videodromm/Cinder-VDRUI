@@ -297,6 +297,16 @@ void VDUIFbos::Run(const char* title) {
 				}
 				if (ImGui::IsItemHovered()) ImGui::SetTooltip("Reverse");
 
+				// previous/next image, held (slides: a step without the deck)
+				ImGui::SameLine();
+				sprintf_s(buf, "<##prv%d", f);
+				if (ImGui::Button(buf)) mVDSession->stepSequenceFrame(f, -1);
+				if (ImGui::IsItemHovered()) ImGui::SetTooltip("Previous image (pauses)");
+				ImGui::SameLine();
+				sprintf_s(buf, ">##nxt%d", f);
+				if (ImGui::Button(buf)) mVDSession->stepSequenceFrame(f, 1);
+				if (ImGui::IsItemHovered()) ImGui::SetTooltip("Next image (pauses)");
+
 				if (mVDSession->isLoadingFromDisk(f)) {
 					ImGui::SameLine();
 					sprintf_s(buf, "l##ts%d", f);
@@ -330,7 +340,8 @@ void VDUIFbos::Run(const char* title) {
 				// While dragging, at most 4 seeks a second; the exact one on release
 				static double sLastMovieSeek[12] = { 0.0 };
 				const bool movie = mVDSession->isMovie(f);
-				const bool moved = ImGui::SliderInt(buf, &playheadPositions[f], 0, mVDSession->getMaxFrame(f));
+				// sequence images are numbered from 1, video frames from 0
+				const bool moved = ImGui::SliderInt(buf, &playheadPositions[f], movie ? 0 : 1, mVDSession->getMaxFrame(f));
 				const bool released = mIsScrubbing[f] && ImGui::IsItemDeactivated();
 				const double now = ci::app::getElapsedSeconds();
 				if (!movie || f >= 12) {
