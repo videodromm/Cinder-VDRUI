@@ -399,7 +399,7 @@ void VDUI::Run(const char* title, unsigned int fps) {
 			ImGui::PushStyleColor(ImGuiCol_ButtonHovered, (ImVec4)ImColor::HSV(m / 16.0f, 0.7f, 0.7f));
 			ImGui::PushStyleColor(ImGuiCol_ButtonActive, (ImVec4)ImColor::HSV(m / 16.0f, 0.8f, 0.8f));
 			if (ImGui::Button(buf)) mVDSession->setUniformValue(mVDUniforms->IDISPLAYMODE, m);
-			sprintf_s(buf, "Set mode to %s", mVDSession->getModeName(m).c_str());
+			sprintf_s(buf, "Set mode to %s (F%u)", mVDSession->getModeName(m).c_str(), m + 1); // F1 Fx, F2 Post, F3 Warp (VDKeyboard)
 			if (ImGui::IsItemHovered()) ImGui::SetTooltip("%s", buf);
 			ImGui::PopStyleColor(3);
 		}
@@ -410,6 +410,7 @@ void VDUI::Run(const char* title, unsigned int fps) {
 		if (ImGui::Button("Glitch")) {
 			toggleValue(ctrl);
 		}
+		if (ImGui::IsItemHovered()) ImGui::SetTooltip("Glitch (hold Y)");
 		ImGui::PopStyleColor(3);
 		hue++;
 		ImGui::SameLine();
@@ -421,6 +422,7 @@ void VDUI::Run(const char* title, unsigned int fps) {
 		if (ImGui::Button("Greyscale")) {
 			toggleValue(ctrl);
 		}
+		if (ImGui::IsItemHovered()) ImGui::SetTooltip("Greyscale (G)");
 		ImGui::PopStyleColor(3);
 		hue++;
 		ImGui::SameLine();
@@ -432,6 +434,7 @@ void VDUI::Run(const char* title, unsigned int fps) {
 		if (ImGui::Button("Toggle")) {
 			toggleValue(ctrl);
 		}
+		if (ImGui::IsItemHovered()) ImGui::SetTooltip("Toggle: iToggle, switches the vignette shape in post.glsl (T; hold O)");
 		ImGui::PopStyleColor(3);
 		hue++;
 		ImGui::SameLine();
@@ -443,6 +446,7 @@ void VDUI::Run(const char* title, unsigned int fps) {
 		if (ImGui::Button("Invert")) {
 			toggleValue(ctrl);
 		}
+		if (ImGui::IsItemHovered()) ImGui::SetTooltip("Invert (hold I)");
 		ImGui::PopStyleColor(3);
 		hue++;
 		ImGui::SameLine();
@@ -456,6 +460,7 @@ void VDUI::Run(const char* title, unsigned int fps) {
 		if (ImGui::Button("Vignette")) {
 			toggleValue(ctrl);
 		}
+		if (ImGui::IsItemHovered()) ImGui::SetTooltip("Vignette (V)");
 		ImGui::PopStyleColor(3);
 		hue++;
 		ImGui::SameLine();
@@ -468,6 +473,7 @@ void VDUI::Run(const char* title, unsigned int fps) {
 		if (ImGui::Button("Clear")) {
 			toggleValue(ctrl);
 		}
+		if (ImGui::IsItemHovered()) ImGui::SetTooltip("Clear: clear the fbos to black before rendering; off, shaders with alpha < 1 leave trails (C)");
 		ImGui::PopStyleColor(3);
 		hue++;
 		ImGui::SameLine();
@@ -480,7 +486,7 @@ void VDUI::Run(const char* title, unsigned int fps) {
 		if (ImGui::Button("Edge")) {
 			toggleValue(ctrl);
 		}
-		if (ImGui::IsItemHovered()) ImGui::SetTooltip("On: moving the render (iRenderXYX/Y) repeats the border pixels as lines. Off: black");
+		if (ImGui::IsItemHovered()) ImGui::SetTooltip("Edge: moving the render (iRenderXYX/Y) repeats the border pixels as lines; off: black (E)");
 		ImGui::PopStyleColor(3);
 		hue++;
 		ImGui::SameLine();
@@ -514,11 +520,29 @@ void VDUI::Run(const char* title, unsigned int fps) {
 		(getFloatValue(ctrl)) ? ImGui::PushStyleColor(ImGuiCol_Button, (ImVec4)ImColor::HSV(hue / 16.0f, 1.0f, 0.5f)) : ImGui::PushStyleColor(ImGuiCol_Button, (ImVec4)ImColor::HSV(1.0f, 0.1f, 0.1f));
 		ImGui::PushStyleColor(ImGuiCol_ButtonHovered, (ImVec4)ImColor::HSV(hue / 16.0f, 0.7f, 0.7f));
 		ImGui::PushStyleColor(ImGuiCol_ButtonActive, (ImVec4)ImColor::HSV(hue / 16.0f, 0.8f, 0.8f));
-		if (ImGui::Button("FlipPostV")) {
+		if (ImGui::Button("FlipV")) {
 			toggleValue(ctrl);
 		}
+		if (ImGui::IsItemHovered()) ImGui::SetTooltip("FlipV: vertical flip of Post, Fx and the warps (uniform iFlipPostV)");
 		ImGui::PopStyleColor(3);
 		hue++;
+		// cursor follow (2026-11-28): only for a folder whose mix.json names a window ("cursorfollow")
+		{
+			const std::string followWindow = mVDSession->getCursorFollowWindow();
+			if (!followWindow.empty()) {
+				ImGui::SameLine();
+				const bool on = mVDSession->isCursorFollowing();
+				const bool found = mVDSession->isCursorFollowWindowFound();
+				// green: following; orange: on but the window isn't found (not open, minimized)
+				ImGui::PushStyleColor(ImGuiCol_Button, on ? (found ? (ImVec4)ImColor::HSV(0.33f, 1.0f, 0.5f) : (ImVec4)ImColor::HSV(0.08f, 1.0f, 0.6f)) : (ImVec4)ImColor::HSV(1.0f, 0.1f, 0.1f));
+				ImGui::PushStyleColor(ImGuiCol_ButtonHovered, (ImVec4)ImColor::HSV(0.33f, 0.7f, 0.7f));
+				ImGui::PushStyleColor(ImGuiCol_ButtonActive, (ImVec4)ImColor::HSV(0.33f, 0.8f, 0.8f));
+				if (ImGui::Button("Cursor")) mVDSession->setCursorFollow(!on);
+				if (ImGui::IsItemHovered()) ImGui::SetTooltip("Cursor: the mouse over the window \"%s\" drives iMouse (xy cursor in fbo pixels, z click pulse, w button)%s",
+					followWindow.c_str(), on && !found ? "\nWindow not found: open it, not minimized" : "");
+				ImGui::PopStyleColor(3);
+			}
+		}
 		//ImGui::SameLine();
 		// midi preferred - Midi Learn now lives in the "Midi" panel itself (VDUIAnimation.cpp),
 		// not here; this button only starts up the MIDI subsystem

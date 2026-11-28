@@ -245,6 +245,8 @@ void _TBOX_PREFIX_App::mouseUp(MouseEvent event)
 
 void _TBOX_PREFIX_App::keyDown(KeyEvent event)
 {
+	// typing in an ImGui text field: the letters are shortcuts (v, t, e, g, c toggle effects since 2026-11-28)
+	if (ImGui::GetIO().WantTextInput) return;
 	if (mVDUI->getOutputWindow()->isOutputWindow(event.getWindow())) {
 		// Esc closes the projector output; 'f' would toggle the output window's own fullscreen
 		if (event.getCode() == KeyEvent::KEY_ESCAPE) {
