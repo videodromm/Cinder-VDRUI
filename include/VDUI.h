@@ -116,6 +116,11 @@ namespace videodromm
 		int							mPanelTab = PANEL_MESSAGES;
 		// its height, measured from its content each frame (pixels)
 		float						mPanelHeight = 300.0f;
+		// its width (pixels, 0 until the first frame) and the most it grows to (0: down to the fbo
+		// row; dragging its bottom edge sets it, for the session); dragging: the mouse resizes it
+		float						mPanelWidth = 0.0f;
+		float						mPanelMaxH = 0.0f;
+		bool						mPanelResizing = false;
 		// its section is taller than the screen allows: show its scrollbar
 		bool						mPanelSectionScrolls = false;
 		// the Fps window's width (unscaled): 748 before its buttons moved to the Panel, then 540;

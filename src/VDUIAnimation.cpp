@@ -174,6 +174,7 @@ void VDUIAnimation::RunAudio() {
 		if (ImGui::Button("Refresh audio devices")) {
 			mVDSession->refreshAudioDevices();
 		}
+		ImGui::SameLine();
 
 		// "Default" next to each device: this PC's startup device, saved in audio.json under
 		// this machine's id (other PCs sharing the assets folder keep their own)
@@ -181,8 +182,11 @@ void VDUIAnimation::RunAudio() {
 		if (ImGui::IsItemHovered()) ImGui::SetTooltip("Machine id %s", mVDSession->getMachineId().c_str());
 		const ImVec4 defaultColor = (ImVec4)ImColor(0, 150, 60, 230);
 
+		// inputs and outputs side by side (2026-11-29): one under the other made the Panel overlap the fbos
 		std::string preferredInput = mVDSession->getPreferredAudioInputDevice();
 		std::string defaultInput = mVDSession->getDefaultAudioInputDevice();
+		const bool deviceTable = ImGui::BeginTable("##audiodevices", 2, ImGuiTableFlags_SizingStretchSame);
+		if (deviceTable) ImGui::TableNextColumn();
 		ImGui::TextColored(ImColor(155, 255, 0), "Inputs");
 		for (auto& inputName : mVDSession->getAudioInputDeviceNames()) {
 			
@@ -211,6 +215,7 @@ void VDUIAnimation::RunAudio() {
 
 		std::string preferredOutput = mVDSession->getPreferredAudioOutputDevice();
 		std::string defaultOutput = mVDSession->getDefaultAudioOutputDevice();
+		if (deviceTable) ImGui::TableNextColumn();
 		ImGui::TextColored(ImColor(155, 255, 0), "Outputs");
 		for (auto& outputName : mVDSession->getAudioOutputDeviceNames()) {
 			bool isSelected = (outputName == preferredOutput);
@@ -229,6 +234,7 @@ void VDUIAnimation::RunAudio() {
 			}
 			if (isDefault) ImGui::PopStyleColor(1);
 		}
+		if (deviceTable) ImGui::EndTable();
 		ImGui::Separator();
 
 		// mic - disabled while no input device is selected, unless line in is already on
@@ -280,18 +286,25 @@ void VDUIAnimation::RunAudio() {
 		// TODO 20200221 ImGui::Text("Position %d", mVDSession->getPosition(0));
 		ImGui::TextColored(ImColor(0, 255, 0), "Max %.1f", mVDSession->getUniformValue(mVDUniforms->IMAXVOLUME));
 
+		// all four on one line (2026-11-29), each label "fN <freq>" to the right of its slider
+		const ImGuiStyle& audioStyle = ImGui::GetStyle();
+		const float freqCol = (ImGui::GetContentRegionAvail().x - 3.0f * audioStyle.ItemSpacing.x) * 0.25f;
+		const float freqX0 = ImGui::GetCursorPosX();
+		ImGui::PushItemWidth(std::max(30.0f, freqCol - ImGui::CalcTextSize("f0 0000.00").x - audioStyle.ItemInnerSpacing.x));
 		static int iFreq0 = mVDSession->getFreqIndex(0);
 		sprintf_s(buf, "f0 %4.2f##f0", mVDSession->getFreq(0));
 		if (ImGui::SliderInt(buf, &iFreq0, 0, mVDSession->getFFTWindowSize()))
 		{
 			mVDSession->setFreqIndex(0, iFreq0);
 		}
+		ImGui::SameLine(freqX0 + (freqCol + audioStyle.ItemSpacing.x));
 		static int iFreq1 = mVDSession->getFreqIndex(1);
 		sprintf_s(buf, "f1 %4.2f##f1", mVDSession->getFreq(1));
 		if (ImGui::SliderInt(buf, &iFreq1, 0, mVDSession->getFFTWindowSize()))
 		{
 			mVDSession->setFreqIndex(1, iFreq1);
 		}
+		ImGui::SameLine(freqX0 + 2.0f * (freqCol + audioStyle.ItemSpacing.x));
 
 		static int iFreq2 = mVDSession->getFreqIndex(2);
 		sprintf_s(buf, "f2 %4.2f##f2", mVDSession->getFreq(2));
@@ -299,6 +312,7 @@ void VDUIAnimation::RunAudio() {
 		{
 			mVDSession->setFreqIndex(2, iFreq2);
 		}
+		ImGui::SameLine(freqX0 + 3.0f * (freqCol + audioStyle.ItemSpacing.x));
 
 		static int iFreq3 = mVDSession->getFreqIndex(3);
 		sprintf_s(buf, "f3 %4.2f##f3", mVDSession->getFreq(3));
@@ -306,6 +320,7 @@ void VDUIAnimation::RunAudio() {
 		{
 			mVDSession->setFreqIndex(3, iFreq3);
 		}
+		ImGui::PopItemWidth();
 		ImGui::PopItemWidth();
 	} // Audio
 }
@@ -318,78 +333,37 @@ void VDUIAnimation::RunMidi() {
 		if (mVDSession->isMidiSetup()) {
 			ImGui::TextColored(ImColor(0, 255, 0), "%s", "Midi enabled");
 			ImGui::Text(">%s", mVDSession->getMidiMsg().c_str());
-			if (ImGui::CollapsingHeader("MidiIn", ImGuiTreeNodeFlags_DefaultOpen))
+			// MidiIn and MidiOut side by side (2026-11-29), one checkbox per port: checked = connected
+			if (ImGui::CollapsingHeader("Ports", ImGuiTreeNodeFlags_DefaultOpen))
 			{
-				ImGui::Columns(2, "datain", true);
-				ImGui::Text("Name"); ImGui::NextColumn();
-				ImGui::Text("Connect"); ImGui::NextColumn();
-				ImGui::Separator();
-				for (int i = 0; i < mVDSession->getMidiInPortsCount(); i++)
+				if (ImGui::BeginTable("midiports", 2, ImGuiTableFlags_BordersInnerV | ImGuiTableFlags_SizingStretchSame))
 				{
-					if (isHiddenMidiPort(mVDSession->getMidiInPortName(i))) continue;
-					ImGui::Text("%s", mVDSession->getMidiInPortName(i).c_str()); ImGui::NextColumn();
-
-					if (mVDSession->isMidiInConnected(i))
+					ImGui::TableSetupColumn("MidiIn");
+					ImGui::TableSetupColumn("MidiOut");
+					ImGui::TableHeadersRow();
+					ImGui::TableNextRow();
+					ImGui::TableSetColumnIndex(0);
+					for (int i = 0; i < mVDSession->getMidiInPortsCount(); i++)
 					{
-						sprintf_s(buf, "Disconnect %d", i);
-					}
-					else
-					{
-						sprintf_s(buf, "Connect %d", i);
-					}
-
-					if (ImGui::Button(buf))
-					{
-						if (mVDSession->isMidiInConnected(i))
-						{
-							mVDSession->closeMidiInPort(i);
-						}
-						else
-						{
-							mVDSession->openMidiInPort(i);
+						const std::string name = mVDSession->getMidiInPortName(i);
+						if (isHiddenMidiPort(name)) continue;
+						bool connected = mVDSession->isMidiInConnected(i);
+						if (ImGui::Checkbox((name + "##midiin" + std::to_string(i)).c_str(), &connected)) {
+							if (connected) mVDSession->openMidiInPort(i); else mVDSession->closeMidiInPort(i);
 						}
 					}
-					ImGui::NextColumn();
-					ImGui::Separator();
+					ImGui::TableSetColumnIndex(1);
+					for (int i = 0; i < mVDSession->getMidiOutPortsCount(); i++)
+					{
+						const std::string name = mVDSession->getMidiOutPortName(i);
+						if (isHiddenMidiPort(name)) continue;
+						bool connected = mVDSession->isMidiOutConnected(i);
+						if (ImGui::Checkbox((name + "##midiout" + std::to_string(i)).c_str(), &connected)) {
+							if (connected) mVDSession->openMidiOutPort(i); else mVDSession->closeMidiOutPort(i);
+						}
+					}
+					ImGui::EndTable();
 				}
-				ImGui::Columns(1);
-			}
-			// Midi out
-			if (ImGui::CollapsingHeader("MidiOut", ImGuiTreeNodeFlags_DefaultOpen))
-			{
-				ImGui::Columns(2, "dataout", true);
-				ImGui::Text("Name"); ImGui::NextColumn();
-				ImGui::Text("Connect"); ImGui::NextColumn();
-				ImGui::Separator();
-				for (int i = 0; i < mVDSession->getMidiOutPortsCount(); i++)
-				{
-					if (isHiddenMidiPort(mVDSession->getMidiOutPortName(i))) continue;
-					ImGui::Text("%s", mVDSession->getMidiOutPortName(i).c_str()); ImGui::NextColumn();
-
-					if (mVDSession->isMidiOutConnected(i))
-					{
-						sprintf_s(buf, "Disconnect  %d", i);
-					}
-					else
-					{
-						sprintf_s(buf, "Connect  %d", i);
-					}
-
-					if (ImGui::Button(buf))
-					{
-						if (mVDSession->isMidiOutConnected(i))
-						{
-							mVDSession->closeMidiOutPort(i);
-						}
-						else
-						{
-							mVDSession->openMidiOutPort(i);
-						}
-					}
-					ImGui::NextColumn();
-					ImGui::Separator();
-				}
-				ImGui::Columns(1);
 			}
 
 			// midi learn - moved here from VDUI.cpp (used to sit next to the "Enable Midi"
@@ -633,7 +607,12 @@ void VDUIAnimation::RunRender() {
 			ImGui::TextColored(ImColor(178, 0, 240), "rw %d", mVDSettings->mRenderWidth);
 			ImGui::SameLine();
 			ImGui::TextColored(ImColor(178, 0, 240), " rh %d", mVDSettings->mRenderHeight);
-			// output resolution
+			// output resolution: W and H on one line, iResolution X and Y on the next (2026-11-29)
+			const ImGuiStyle& renderStyle = ImGui::GetStyle();
+			const float renderHalf = (ImGui::GetContentRegionAvail().x - renderStyle.ItemSpacing.x) * 0.5f;
+			const float renderCol2 = ImGui::GetCursorPosX() + renderHalf + renderStyle.ItemSpacing.x;
+			ImGui::PushItemWidth(std::max(40.0f, renderHalf - ImGui::CalcTextSize("x").x - renderStyle.FramePadding.x * 2.0f
+				- renderStyle.ItemSpacing.x - ImGui::CalcTextSize("iResolutionX").x - renderStyle.ItemInnerSpacing.x));
 			ctrl = mVDUniforms->IOUTW;
 			if (ImGui::Button("x##ioutw")) { iOutW = 1280; setFloatValue(ctrl, 1280); }
 			ImGui::SameLine();
@@ -641,6 +620,7 @@ void VDUIAnimation::RunRender() {
 			{
 				setFloatValue(ctrl, iOutW);
 			}
+			ImGui::SameLine(renderCol2);
 			ctrl = mVDUniforms->IOUTH;
 			if (ImGui::Button("x##iouth")) { iOutH = 720; setFloatValue(ctrl, iOutH); }
 			ImGui::SameLine();
@@ -656,6 +636,7 @@ void VDUIAnimation::RunRender() {
 			{
 				setFloatValue(ctrl, (float)iResolutionX);
 			}
+			ImGui::SameLine(renderCol2);
 			ctrl = mVDUniforms->IRESOLUTIONY;
 			if (ImGui::Button("x##IRESOLUTIONY")) { iResolutionY = 720; setFloatValue(ctrl, 720); }
 			ImGui::SameLine();
@@ -663,6 +644,7 @@ void VDUIAnimation::RunRender() {
 			{
 				setFloatValue(ctrl, (float)iResolutionY);
 			}
+			ImGui::PopItemWidth();
 
 			hue++;
 			// mRenderXY

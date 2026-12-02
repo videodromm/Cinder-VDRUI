@@ -686,17 +686,33 @@ void VDUI::runCodeView() {
 		return;
 	}
 	{
-		ImGui::TextWrapped("WebApp GLSL and Strudel editor text, sent as the transparent Spout sender \"VDCode\".");
+		// two controls per line (2026-11-29): each one half the width, its label included
+		const ImGuiStyle& codeStyle = ImGui::GetStyle();
+		const float codeHalf = (ImGui::GetContentRegionAvail().x - codeStyle.ItemSpacing.x) * 0.5f;
+		const float codeCol2 = ImGui::GetCursorPosX() + codeHalf + codeStyle.ItemSpacing.x;
+		auto half = [&](const char* label) {
+			ImGui::SetNextItemWidth(std::max(40.0f, codeHalf - ImGui::CalcTextSize(label, NULL, true).x - codeStyle.ItemInnerSpacing.x));
+		};
+		// GLSL and Strudel state on one line, the description as a (?) tooltip
+		ImGui::TextDisabled("(?)");
+		if (ImGui::IsItemHovered()) ImGui::SetTooltip("WebApp GLSL and Strudel editor text, sent as the transparent Spout sender \"VDCode\".");
+		ImGui::SameLine();
 		ImGui::Text("GLSL: %s, %d lines", codeView->isActive(VDCodeView::LANG_GLSL) ? "editor open" : "waiting", codeView->getLineCount(VDCodeView::LANG_GLSL));
+		ImGui::SameLine(codeCol2);
 		ImGui::Text("Strudel: %s, %d lines", codeView->isActive(VDCodeView::LANG_STRUDEL) ? "editor open" : "waiting", codeView->getLineCount(VDCodeView::LANG_STRUDEL));
 		int layout = codeView->getLayout();
 		const char* layouts[] = { "Side by side", "Stacked" };
+		half("Both shown");
 		if (ImGui::Combo("Both shown", &layout, layouts, IM_ARRAYSIZE(layouts))) codeView->setLayout(layout);
 		if (ImGui::IsItemHovered()) ImGui::SetTooltip("When both editors are open: GLSL left / Strudel right, or GLSL top / Strudel bottom");
+		ImGui::SameLine(codeCol2);
 		float fontSize = codeView->getFontSize();
+		half("Font size");
 		if (ImGui::SliderFloat("Font size", &fontSize, 12.0f, 96.0f, "%.0f")) codeView->setFontSize(fontSize);
 		float backgroundAlpha = codeView->getBackgroundAlpha();
+		half("Background");
 		if (ImGui::SliderFloat("Background", &backgroundAlpha, 0.0f, 1.0f)) codeView->setBackgroundAlpha(backgroundAlpha);
+		ImGui::SameLine(codeCol2);
 		bool shadow = codeView->getShadow();
 		if (ImGui::Checkbox("Shadow", &shadow)) codeView->setShadow(shadow);
 		ImGui::SameLine();
@@ -708,14 +724,18 @@ void VDUI::runCodeView() {
 		if (ImGui::IsItemHovered()) ImGui::SetTooltip("Toggle if glyph edges show dark or bright fringes in Resolume");
 		int lineStyle = codeView->getCurrentLineStyle();
 		const char* lineStyles[] = { "Line fill", "Line border", "Cursor only", "Line number" };
+		half("Current line style");
 		if (ImGui::Combo("Current line style", &lineStyle, lineStyles, IM_ARRAYSIZE(lineStyles))) codeView->setCurrentLineStyle(lineStyle);
-		if (ImGui::IsItemHovered()) ImGui::SetTooltip("Border and Line number use at least 50%% opacity of the colour below.\nLine number falls back to Line fill when line numbers are hidden.");
+		if (ImGui::IsItemHovered()) ImGui::SetTooltip("Border and Line number use at least 50%% opacity of the colour.\nLine number falls back to Line fill when line numbers are hidden.");
+		ImGui::SameLine(codeCol2);
 		ci::ColorA lineColor = codeView->getCurrentLineColor();
+		half("Current line");
 		if (ImGui::ColorEdit4("Current line", &lineColor.r, ImGuiColorEditFlags_AlphaBar)) codeView->setCurrentLineColor(lineColor);
 
 		// placement on the projector output window (its on/off and opacity are in the Output panel)
 		ImGui::Separator();
 		ImGui::TextUnformatted("Output window overlay");
+		ImGui::SameLine();
 		bool codeOverlay = mOutputWindow->getCodeOverlay();
 		if (ImGui::Checkbox("Show on output", &codeOverlay)) mOutputWindow->setCodeOverlay(codeOverlay);
 		ImGui::SameLine();
@@ -725,18 +745,32 @@ void VDUI::runCodeView() {
 		if (ImGui::Button("Center")) { overlayPos.x = 0.5f; mOutputWindow->setCodeOverlayPosition(overlayPos); mOutputWindow->saveSettings(); }
 		ImGui::SameLine();
 		if (ImGui::Button("Right")) { overlayPos.x = 1.0f; mOutputWindow->setCodeOverlayPosition(overlayPos); mOutputWindow->saveSettings(); }
-		if (ImGui::SliderFloat("Horizontal##codeoverlay", &overlayPos.x, 0.0f, 1.0f)) mOutputWindow->setCodeOverlayPosition(overlayPos);
-		if (ImGui::IsItemHovered()) ImGui::SetTooltip("0 = left edge, 0.5 = centred, 1 = right edge");
+		// Horizontal / Vertical / Size / Opacity on one line, a quarter each with short labels
+		// (the full names are in the tooltips)
+		const float codeQuarter = (ImGui::GetContentRegionAvail().x - 3.0f * codeStyle.ItemSpacing.x) * 0.25f;
+		auto quarter = [&](const char* label) {
+			ImGui::SetNextItemWidth(std::max(30.0f, codeQuarter - ImGui::CalcTextSize(label, NULL, true).x - codeStyle.ItemInnerSpacing.x));
+		};
+		quarter("H");
+		if (ImGui::SliderFloat("H##codeoverlay", &overlayPos.x, 0.0f, 1.0f, "%.2f")) mOutputWindow->setCodeOverlayPosition(overlayPos);
+		if (ImGui::IsItemHovered()) ImGui::SetTooltip("Horizontal: 0 = left edge, 0.5 = centred, 1 = right edge");
 		if (ImGui::IsItemDeactivatedAfterEdit()) mOutputWindow->saveSettings();
-		if (ImGui::SliderFloat("Vertical##codeoverlay", &overlayPos.y, 0.0f, 1.0f)) mOutputWindow->setCodeOverlayPosition(overlayPos);
-		if (ImGui::IsItemHovered()) ImGui::SetTooltip("0 = top edge, 0.5 = centred, 1 = bottom edge");
+		ImGui::SameLine();
+		quarter("V");
+		if (ImGui::SliderFloat("V##codeoverlay", &overlayPos.y, 0.0f, 1.0f, "%.2f")) mOutputWindow->setCodeOverlayPosition(overlayPos);
+		if (ImGui::IsItemHovered()) ImGui::SetTooltip("Vertical: 0 = top edge, 0.5 = centred, 1 = bottom edge");
 		if (ImGui::IsItemDeactivatedAfterEdit()) mOutputWindow->saveSettings();
+		ImGui::SameLine();
 		float overlaySize = mOutputWindow->getCodeOverlaySize();
-		if (ImGui::SliderFloat("Size##codeoverlay", &overlaySize, 0.1f, 1.0f)) mOutputWindow->setCodeOverlaySize(overlaySize);
-		if (ImGui::IsItemHovered()) ImGui::SetTooltip("1 = the output window's full height (aspect ratio kept)");
+		quarter("Size");
+		if (ImGui::SliderFloat("Size##codeoverlay", &overlaySize, 0.1f, 1.0f, "%.2f")) mOutputWindow->setCodeOverlaySize(overlaySize);
+		if (ImGui::IsItemHovered()) ImGui::SetTooltip("Size: 1 = the output window's full height (aspect ratio kept)");
 		if (ImGui::IsItemDeactivatedAfterEdit()) mOutputWindow->saveSettings();
+		ImGui::SameLine();
 		float overlayOpacity = mOutputWindow->getCodeOverlayOpacity();
-		if (ImGui::SliderFloat("Opacity##codeviewoverlay", &overlayOpacity, 0.0f, 1.0f)) mOutputWindow->setCodeOverlayOpacity(overlayOpacity);
+		quarter("Op");
+		if (ImGui::SliderFloat("Op##codeviewoverlay", &overlayOpacity, 0.0f, 1.0f, "%.2f")) mOutputWindow->setCodeOverlayOpacity(overlayOpacity);
+		if (ImGui::IsItemHovered()) ImGui::SetTooltip("Opacity on the output window");
 		if (ImGui::IsItemDeactivatedAfterEdit()) mOutputWindow->saveSettings();
 
 		if (auto tex = codeView->getTexture()) {
@@ -761,10 +795,18 @@ void VDUI::runOutput() {
 		ImGui::TextUnformatted(mOutputWindow->getStatus().c_str());
 
 		ImGui::Separator();
-		ImGui::TextUnformatted("Displays (several projectors: select them all, the window spans them)");
+		// the long explanations in "(?)" tooltips (2026-11-29): wrapped, they made the Panel overlap the fbos
+		ImGui::TextUnformatted("Displays");
+		ImGui::SameLine();
+		ImGui::TextDisabled("(?)");
+		if (ImGui::IsItemHovered()) ImGui::SetTooltip("Several projectors: select them all, the window spans them");
+		// on the "Displays" line, numbered without the word "Display" (2026-11-29)
 		for (size_t i = 0; i < mOutputWindow->getDisplayCount(); i++) {
 			bool selected = mOutputWindow->isDisplaySelected(i);
-			if (ImGui::Checkbox(mOutputWindow->getDisplayLabel(i).c_str(), &selected)) mOutputWindow->setDisplaySelected(i, selected);
+			std::string label = mOutputWindow->getDisplayLabel(i);
+			if (label.rfind("Display ", 0) == 0) label = label.substr(8);
+			ImGui::SameLine();
+			if (ImGui::Checkbox(label.c_str(), &selected)) mOutputWindow->setDisplaySelected(i, selected);
 		}
 		ci::Area span = mOutputWindow->getSpanBounds();
 		ImGui::Text("Output size: %dx%d", span.getWidth(), span.getHeight());
@@ -780,7 +822,9 @@ void VDUI::runOutput() {
 		if (ImGui::RadioButton("Warps (projection mapping)", content == VDOutputWindow::WARPS)) mOutputWindow->setContent(VDOutputWindow::WARPS);
 		if (ImGui::IsItemHovered()) ImGui::SetTooltip("Cinder-Warping meshes rendered at the output's own resolution.\nOne warp per projector for a multi-projector span; 'W' toggles edit mode,\ncontrol points can be dragged directly on the output window.");
 		if (content == VDOutputWindow::WARPS) {
-			ImGui::TextWrapped("Each warp shows its own input (Mix, Post, Fx or an fbo): set it in the Warps panel.");
+			ImGui::SameLine();
+			ImGui::TextDisabled("(?)");
+			if (ImGui::IsItemHovered()) ImGui::SetTooltip("Each warp shows its own input (Mix, Post, Fx or an fbo): set it in the Warps panel.");
 		}
 
 		ImGui::Separator();
@@ -799,12 +843,25 @@ void VDUI::runOutput() {
 		ImGui::SameLine();
 		bool onTop = mOutputWindow->getAlwaysOnTop();
 		if (ImGui::Checkbox("Always on top", &onTop)) mOutputWindow->setAlwaysOnTop(onTop);
-		ImGui::TextWrapped("Spout to Resolume keeps running either way. Esc on the output window closes it.");
+		ImGui::SameLine();
+		ImGui::TextDisabled("(?)");
+		if (ImGui::IsItemHovered()) ImGui::SetTooltip("Spout to Resolume keeps running either way. Esc on the output window closes it.");
 	}
 }
 
 void VDUI::runMessages() {
 	{
+		// websockets first, then the last error (2026-11-29)
+		if (ImGui::Button("WS"))
+		{
+			mVDSession->wsConnect();
+		}
+		if (mVDSession->isWSClientConnected())
+		{
+			ImGui::SameLine();
+			if (ImGui::Button("Ping")) { mVDSession->wsPing(); }
+		}
+		ImGui::SameLine();
 		if (ImGui::Button("Clear")) {
 			mVDSettings->setMsg("");
 			mVDSettings->setErrorMsg("");
@@ -814,6 +871,9 @@ void VDUI::runMessages() {
 			mVDSession->setOSCMsg("");
 			//mVDSettings->mShaderMsg = "";
 		}
+		ImGui::SameLine();
+		ImGui::Text("%s", mVDSession->getWSMsg().c_str());
+		ImGui::TextColored(ImColor(255, 0, 0), "Last error %s", mVDSettings->getErrorMsg().c_str());
 
 		ImGui::TextColored(ImColor(200, 200, 0), "Msg %s", mVDSettings->getMsg().c_str());
 		int ec = mVDSession->getErrorCode();
@@ -837,21 +897,6 @@ void VDUI::runMessages() {
 		//ImGui::TextWrapped("Shader: %s", mVDSettings->mShaderMsg.c_str());
 		ImGui::TextWrapped("Midi %s", mVDSession->getMidiMsg().c_str());
 
-		// websockets
-		// ImGui::TextWrapped("WS");
-		if (ImGui::Button("WS"))
-		{
-			mVDSession->wsConnect();
-		}
-		ImGui::SameLine();
-		if (mVDSession->isWSClientConnected()) 
-		{
-			if (ImGui::Button("Ping")) { mVDSession->wsPing(); }
-		}
-		
-		ImGui::SameLine();		
-		ImGui::Text("%s", mVDSession->getWSMsg().c_str());
-
 		// OSC
 		ImGui::TextWrapped("OSC %s", mVDSession->getOSCMsg().c_str());
 	}
@@ -868,16 +913,40 @@ void VDUI::runPanel(const ci::gl::TextureRef& aExportTexture) {
 	const float margin = (float)mVDParams->getUIMargin();
 	const float x = mVDParams->getUIXPosCol1() + FPS_WINDOW_W + margin;
 	const float w = mVDParams->getUIXPosCol3() + 420.0f - (mVDParams->getUIXPosCol1() + 540.0f + margin);
-	ImGui::SetNextWindowSize(ImVec2(w * uiScale, mPanelHeight), ImGuiCond_Once);
+	// 2026-11-29: its height follows the section up to a limit (the fbo row's top, or what dragging
+	// its bottom edge set), not down to the screen's bottom: Audio, Midi, Code, Output covered the fbos
+	const float minH = ImGui::GetFrameHeightWithSpacing() * 6.0f;
+	if (mPanelWidth <= 0.0f) mPanelWidth = w * uiScale;
+	mPanelHeight = std::max(mPanelHeight, minH);
+	// the size measured last frame, except while the mouse resizes it
+	if (!mPanelResizing) ImGui::SetNextWindowSize(ImVec2(mPanelWidth, mPanelHeight), ImGuiCond_Always);
 	ImGui::SetNextWindowPos(ImVec2(x * uiScale, mVDParams->getUIYPosRow1() * uiScale), ImGuiCond_Once);
-	// the height measured last frame, the width free
-	ImGui::SetNextWindowSizeConstraints(ImVec2(200.0f * uiScale, mPanelHeight), ImVec2(FLT_MAX, mPanelHeight));
+	ImGui::SetNextWindowSizeConstraints(ImVec2(200.0f * uiScale, minH), ImVec2(FLT_MAX, FLT_MAX));
 	// never a scrollbar of its own: its height follows the content a frame late, so a growing section
 	// overflowed it for a frame, and that scrollbar narrowed everything (the Code pane flickered)
 	ImGui::Begin(" Panel", NULL, ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse);
 	{
+		// resized by the mouse: a size other than the one asked for, mouse down; its height becomes the limit
+		const ImVec2 size = ImGui::GetWindowSize();
+		const bool sizeChanged = std::fabs(size.x - mPanelWidth) > 0.5f || std::fabs(size.y - mPanelHeight) > 0.5f;
+		if (ImGui::IsMouseDown(ImGuiMouseButton_Left)) {
+			if (sizeChanged) {
+				mPanelResizing = true;
+				if (std::fabs(size.y - mPanelHeight) > 0.5f) mPanelMaxH = size.y;
+			}
+		}
+		else mPanelResizing = false;
+		mPanelWidth = size.x;
 		// room down to the screen's bottom, wherever the window was moved
-		const float room = ImGui::GetIO().DisplaySize.y - ImGui::GetWindowPos().y - margin * uiScale;
+		const float screenRoom = ImGui::GetIO().DisplaySize.y - ImGui::GetWindowPos().y - margin * uiScale;
+		// the limit: the one dragged, else down to the fbo row (or the screen's bottom when moved below it)
+		float room = mPanelMaxH;
+		if (room <= 0.0f) {
+			room = (mVDParams->getUIYPosRow2() - margin) * uiScale - ImGui::GetWindowPos().y;
+			if (room < minH * 1.5f) room = screenRoom;
+		}
+		room = std::max(minH, std::min(room, screenRoom));
+		if (mPanelResizing) room = size.y;
 		static const char* labels[PANEL_COUNT] = { "Audio", "Midi", "Tempo", "OSC", "WS", "Output", "Color", "Render", "Messages", "Folders", "Setlist", "Code", "Export" };
 		const VDVideoExport::State exportState = mVideoExport->getState();
 		const ImGuiStyle& style = ImGui::GetStyle();
@@ -905,9 +974,8 @@ void VDUI::runPanel(const ci::gl::TextureRef& aExportTexture) {
 		}
 		ImGui::Separator();
 
-		// the section, as tall as its content, scrolling only when the error line would leave the screen
-		const float footer = ImGui::GetTextLineHeightWithSpacing() + style.WindowPadding.y;
-		const float sectionMax = std::max(60.0f * uiScale, room - ImGui::GetCursorPosY() - footer);
+		// the section, as tall as its content, scrolling once the window reaches its limit
+		const float sectionMax = std::max(60.0f * uiScale, room - ImGui::GetCursorPosY() - style.WindowPadding.y);
 		ImGui::SetNextWindowSizeConstraints(ImVec2(0.0f, 0.0f), ImVec2(FLT_MAX, sectionMax));
 		// no scrollbar unless the section was taller than the room last frame: the auto height lags a
 		// frame, and a scrollbar coming and going changed the width, so wrapped text (Output) and the
@@ -933,10 +1001,9 @@ void VDUI::runPanel(const ci::gl::TextureRef& aExportTexture) {
 		if (sectionContent > sectionMax + 1.0f) mPanelSectionScrolls = true;
 		else if (sectionContent < sectionMax - 2.0f * ImGui::GetTextLineHeightWithSpacing()) mPanelSectionScrolls = false;
 		ImGui::EndChild();
-		// the last error stays in sight whatever section is shown
-		ImGui::TextColored(ImColor(255, 0, 0), "Last error %s", mVDSettings->getErrorMsg().c_str());
-		// next frame's height: down to here (title bar included), within the screen
-		mPanelHeight = std::min(ImGui::GetCursorPosY() - style.ItemSpacing.y + style.WindowPadding.y, std::max(room, 100.0f * uiScale));
+		// next frame's height: down to here (title bar included), within the limit; while dragging, the
+		// mouse's (so the window doesn't fight it)
+		mPanelHeight = mPanelResizing ? size.y : std::max(minH, std::min(ImGui::GetCursorPosY() - style.ItemSpacing.y + style.WindowPadding.y, room));
 	}
 	ImGui::End();
 }

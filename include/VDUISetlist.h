@@ -82,7 +82,13 @@ namespace videodromm
 					// as tall as the setlist (the Panel fits its height to it), up to 30 lines
 					ImGui::SetNextWindowSizeConstraints(ImVec2(0.0f, 0.0f), ImVec2(FLT_MAX, ImGui::GetTextLineHeightWithSpacing() * 30));
 					ImGui::BeginChild("##setlisttracks", ImVec2(0.0f, 0.0f), ImGuiChildFlags_Borders | ImGuiChildFlags_AutoResizeY);
-					for (int i = 0; i < (int)tracks.size(); i++) {
+					// two columns (2026-11-29): 1..half down the left one, the rest down the right one
+					const int half = ((int)tracks.size() + 1) / 2;
+					const bool twoCols = ImGui::BeginTable("##setlistcols", 2, ImGuiTableFlags_SizingStretchSame);
+					for (int k = 0; k < (int)tracks.size(); k++) {
+						const int i = (k % 2 == 0) ? k / 2 : half + k / 2;
+						if (i >= (int)tracks.size()) continue;
+						if (twoCols) ImGui::TableNextColumn();
 						const auto& t = tracks[i];
 						const bool isActive = (i == active);
 						if (isActive) ImGui::PushStyleColor(ImGuiCol_Button, (ImVec4)ImColor(0, 160, 0, 255));
@@ -96,6 +102,7 @@ namespace videodromm
 							else ImGui::SetTooltip(isActive ? "Loaded: %s" : "Load %s (the WebApp follows)", t.folder.c_str());
 						}
 					}
+					if (twoCols) ImGui::EndTable();
 					ImGui::EndChild();
 				}
 				else {
