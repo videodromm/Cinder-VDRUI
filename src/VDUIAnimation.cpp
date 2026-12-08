@@ -91,7 +91,9 @@ void VDUIAnimation::Run(const char* title) {
 				for (unsigned int i : { 8u, 11u, 23u, 24u, 15u, 16u }) row(i, ALL_MODES);
 			}
 			if (group("Effects", true)) {
-				for (unsigned int i : { 9u, 10u, 12u, 13u, 14u, 18u }) row(i, ALL_MODES);
+				for (unsigned int i : { 9u, 12u, 13u, 14u, 18u }) row(i, ALL_MODES);
+				// the vignette's size (iVAmount, 2026-12-08) in place of iVignette, an on/off (toolbar button, V key)
+				row(mVDUniforms->IVAMOUNT, ALL_MODES, "Vignette size");
 				// steps (also post.glsl's vignette trail speed, 2026-11-03)
 				row(mVDUniforms->ISTEPS, ALL_MODES, "iSteps trail");
 				// iBarBeat (int)
@@ -730,7 +732,7 @@ void VDUIAnimation::RunRender() {
 
 			ctrl = mVDUniforms->IVAMOUNT;
 			iVAmount = mVDSession->getUniformValue(ctrl);
-			if (ImGui::DragFloat("Amount", &iVAmount, 0.001f, 0.0f, 1.0f))
+			if (ImGui::DragFloat("Vignette size", &iVAmount, 0.001f, 0.0f, 2.0f))
 			{
 				setFloatValue(ctrl, iVAmount);
 			}
